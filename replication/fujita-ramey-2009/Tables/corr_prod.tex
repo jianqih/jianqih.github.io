@@ -1,0 +1,25 @@
+\begin{table}[!htbp]
+    \centering
+    \caption{Cross-correlations between labor productivity and the transition hazard rates}
+    \label{tab:corr_prod}
+    \begin{tabular}{lcccc}
+    \hline\hline
+    & \multicolumn{2}{c}{Separation rate $s_{t+i}$} & \multicolumn{2}{c}{Job finding rate $f_{t+i}$} \\
+    \cmidrule(lr){2-3}\cmidrule(lr){4-5}
+    $i$ & HP & FD & HP & FD \\
+    \hline
+    $-8$ & +0.24 & -0.08 & -0.44 & -0.23 \\
+    $-6$ & +0.22 & +0.12 & -0.24 & +0.10 \\
+    $-4$ & -0.03 & -0.11 & -0.18 & -0.29 \\
+    $-2$ & -0.23 & +0.11 & +0.17 & +0.15 \\
+    $+0$ & -0.60 & -0.35 & +0.34 & -0.09 \\
+    $+2$ & -0.46 & -0.04 & +0.52 & +0.22 \\
+    $+4$ & -0.26 & -0.06 & +0.40 & -0.02 \\
+    $+6$ & -0.12 & +0.02 & +0.27 & +0.02 \\
+    $+8$ & -0.05 & -0.02 & +0.15 & -0.07 \\
+    \hline\hline
+    \end{tabular}
+        \begin{flushleft}
+    \footnotesize{\emph{Notes}: Each cell reports $\mathrm{corr}(\mathrm{prod}_t,y_{t+i})$ over 1976Q1--2005Q4, where $\mathrm{prod}_t$ is GDP divided by CPS employment and $y$ is the separation rate $s$ or the job finding rate $f$. HP: Hodrick--Prescott filter with $\lambda=1600$; FD: first differences. Both series are filtered before correlating.}
+    \end{flushleft}
+    \end{table}

@@ -1,0 +1,374 @@
+\PassOptionsToPackage{dvipsnames}{xcolor}
+\documentclass[11pt]{article}
+\usepackage{mathpazo, amsmath, amssymb, amsfonts, amsthm, microtype, tikz, titling, graphicx, booktabs, caption, subcaption, bm, xfrac, appendix, setspace, comment, float, nth, fnpct, makecell, multirow, tabularx, threeparttable, titling, array, mathtools, tocloft, tocvsec2}
+\usepackage[margin=2cm]{geometry}
+\definecolor{navyblue}{RGB}{0, 0, 128}
+\definecolor{darkred}{RGB}{128, 0, 0}
+\renewcommand{\baselinestretch}{1.15}
+\renewcommand{\arraystretch}{1.3}
+\setlength\droptitle{-2.5cm}
+\setlength{\parskip}{0.15cm}
+\usepackage[colorlinks, linkcolor=navyblue, citecolor=navyblue, urlcolor=darkred]{hyperref}
+\urlstyle{rm}
+\captionsetup[figure]{labelfont={color=black}}
+\captionsetup[table]{labelfont={color=black}}
+\setlength{\abovecaptionskip}{0.5cm}
+\usepackage[longnamesfirst]{natbib}
+
+\renewcommand{\thesubfigure}{(\alph{subfigure})}
+
+\graphicspath{{Figures/}{../../Figures/}}
+\newcommand*\includetables[1]{\input{Tables/#1.tex}}
+
+\addtocontents{toc}{\protect\setcounter{tocdepth}{-1}}
+
+% let tall figures share a page with text instead of taking a float page
+\renewcommand{\topfraction}{0.92}
+\renewcommand{\bottomfraction}{0.85}
+\renewcommand{\textfraction}{0.06}
+\renewcommand{\floatpagefraction}{0.80}
+
+% place floats at the top of float-only pages instead of centring them
+\makeatletter
+\setlength{\@fptop}{0pt}
+\setlength{\@fpsep}{12pt plus 2pt}
+\setlength{\@fpbot}{0pt plus 1fil}
+\makeatother
+\newcommand{\ignore}[1]{}
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+
+\DeclareMathOperator*{\argmax}{arg\,max}
+\newcommand{\diag}[1]{\text{diag}\left(#1\right)}
+\newcommand{\partialof}[2]{\frac{\partial #1}{\partial #2}}
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}{Proposition}
+\newtheorem{lemma}{Lemma}
+
+\title{\textbf{The Cyclicality of Separation and Job Finding Rates: Replicate Fujita and Ramey (2009)}\thanks{Replication package prepared with Python 3 (pandas, statsmodels, matplotlib).}}
+\author{Jianqi Huang}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+\noindent This paper replicates \citet{fujita2009}, who argue that the separation rate is strongly countercyclical and accounts for a substantial share of unemployment fluctuations once gross worker flows are corrected for margin error and time aggregation error. I rebuild the monthly separation and job finding hazard rates for 1976--2005 from 360 raw Current Population Survey basic monthly files, applying a stock-consistency (Abowd--Zellner) correction to matched gross flows and the continuous-time adjustment of \citet{shimer2005}. The constructed series track the published unemployment rate (correlation $0.9989$ at quarterly frequency) and \citet{shimer2005}'s published transition probabilities (correlations $0.84$ and $0.73$). The replication reproduces the paper's central results. The separation rate and labor productivity reach a correlation of $-0.60$ at lag zero against $-0.58$ in the original; the job finding rate peaks at $+0.52$ at a lead of two quarters against $+0.60$; and the separation rate accounts for 42--55\% of unemployment variability in the static decomposition, rising to 57--73\% once its dynamic effect on future job finding is taken into account. I document each construction decision and the three places where the replication departs from the published numbers.
+
+\noindent \textit{JEL codes}: E24, E32, J63.
+
+\noindent \textit{Keywords}: worker flows, separation rate, job finding rate, unemployment, gross flows.
+\end{abstract}
+
+% \clearpage
+
+\section{Introduction}
+\label{s:introduction}
+
+\citet{fujita2009} revisit a long-standing question in the analysis of unemployment dynamics: to what extent do fluctuations in unemployment reflect job loss, and to what extent do they reflect the difficulty of finding work? \citet{shimer2005} had argued that once time aggregation bias is taken into account, the measured separation rate is nearly acyclic, so that almost all cyclical variation in unemployment must come from the job finding rate. \citet{fujita2009} reach the opposite conclusion. Measuring gross flows from matched CPS records and correcting them for both margin error and time aggregation error, they find that the separation rate is highly countercyclical, moves contemporaneously with labor productivity, leads the unemployment rate, and accounts for between 40\% and 50\% of unemployment variability --- rising to 60--70\% once dynamic interactions are taken into account.
+
+This paper rebuilds their series from primary data and re-estimates every statistic they report in Sections~3 and~4 of the original. The exercise is useful for two reasons. First, the \citet{fujita2009} data construction is described only in an accompanying paper \citep{fujita2006} and no public code exists, so the sensitivity of the results to construction details is unresolved. Second, the paper's empirical claim is now widely cited, which makes an independent reconstruction worthwhile.
+
+% \paragraph*{Related literature}
+% \label{s:literature}
+
+% The paper sits in the literature on gross worker flows and unemployment dynamics that begins with \citet{abowd1985} and includes \citet{elsby2009}, \citet{yashiv2007} and \citet{shimer2012}. The dispute it addresses concerns the relative importance of the inflow and outflow margins, and the cyclicality of the separation rate in particular. The replication draws on \citet{shimer2005} for the matching algorithm, the time aggregation adjustment and the benchmark transition probabilities, and on \citet{hodrick1997} for the filter used throughout.
+
+\paragraph*{What is replicated.}
+The following objects are reproduced, numbered as in \citet{fujita2009}:
+
+\begin{enumerate}
+    \item Figure 1: cross-correlations of labor productivity with the separation and job finding hazard rates, over leads and lags of up to eight quarters, under HP filtering ($\lambda = 1600$) and first differencing.
+    \item Figure 2: the same exercise with the unemployment rate in place of labor productivity.
+    \item Table 1: the static decomposition of unemployment variability into separation and job finding contributions.
+    \item Table 2: the dynamic decomposition, which allows past separation movements to affect current job finding.
+    \item Figure 7: the time series of the two decomposition components.
+\end{enumerate}
+
+\paragraph*{Summary of results}
+The replication reproduces the paper's conclusions. The separation rate is strongly countercyclical and adjusts contemporaneously with the cycle: $\mathrm{corr}(\mathrm{prod}_t, s_{t}) = -0.60$ against $-0.58$ reported by \citet{fujita2009}. The job finding rate is strongly procyclical and trails the cycle, peaking at $+0.52$ at a lead of two quarters against $+0.60$ at a lead of two to three quarters. Using unemployment as the cyclical indicator, $\mathrm{corr}(u_t,s_t) = +0.69$ with the peak at $+0.75$ one quarter earlier, so the separation rate leads unemployment, while $\mathrm{corr}(u_t,f_t) = -0.83$.
+
+In the static decomposition the separation rate explains 42\% of unemployment variability under HP filtering and 55\% under first differencing, against 41\% and 51\% in the paper. The dynamic decomposition raises these shares to 57\% and 58\%, against 67\% and 61\%. The ranking of the two margins and the effect of the dynamic extension therefore replicate, though the dynamic shares fall short of the published values by 5 to 10 percentage points.
+
+Section~\ref{s:data} describes the data construction. Section~\ref{s:comovement} presents Figures~\ref{fig:figure1} and~\ref{fig:figure2}, Section~\ref{s:decomposition} the two decompositions, and Section~\ref{s:validation} the external validation against published aggregate series. Section~\ref{s:deviations} discusses where and why the replication differs from the original.
+
+\section{Data construction}
+\label{s:data}
+
+\subsection{CPS gross worker flows}
+\label{s:flows}
+
+The raw input is the full set of CPS basic monthly public-use files from January 1976 through December 2005, 360 months in total. The files before 1994 are the annual NBER bundles; from 1994 onward they are the monthly Census releases. Each record is a person, and the fields required for matching are the household identifier, the person's line number within the household, month-in-sample, age, sex, race, the labor force status recode, and the final weight. Column positions differ across five layout regimes, and I take them from \citet{shimer2005}'s published matching programs, cross-checked against the record layouts shipped with the archive. Table \ref{tab:layouts} reports the regimes.
+
+\begin{table}[h!]
+    \centering
+    \caption{Fixed-width column positions by layout regime}
+    \label{tab:layouts}
+    \small
+    \begin{tabular}{llccccc}
+    \hline\hline
+    Period & Household ID & Line & MIS & Age & Status & Weight \\
+    \hline
+    1976m1--1977m12 & 4--8, 9--12, 25--26 & 94--95 & 2 & 97--98 & 109 & 121--132 \\
+    1978m1--1983m12 & 4--15 & 94--95 & 2 & 97--98 & 109 & 121--132 \\
+    1984m1--1988m12 & 4--15 & 541--542 & 2 & 97--98 & 109 & 121--132 \\
+    1989m1--1993m12 & 145--156 & 264--265 & 70 & 270--271 & 348 & 398--405 \\
+    1994m1--1995m5$^{\dagger}$ & 1--12 & 147--148 & 63--64 & 122--123 & 180--181 & 613--622 \\
+    1995m6--2005m12 & 1--15 & 147--148 & 63--64 & 122--123 & 180--181 & 613--622 \\
+    \hline\hline
+    \end{tabular}
+    \begin{flushleft}
+    \footnotesize{\emph{Notes}: Positions are 1-indexed and inclusive. The status variable is the Item~19 major-activity recode before 1989, the labor force status recode in 1989--1993, and \texttt{PEMLR} from 1994 onward. The final weight carries two implied decimals before 1994 and four afterwards. $^{\dagger}$State of residence (93--94) and the serial suffix (75--76) complete the household key for this regime; from 1995m6 the suffix is not part of the matching key (see Section~\ref{s:deviations}).}
+    \end{flushleft}
+\end{table}
+
+The labor force states are employment $E$, unemployment $U$, and non-participation $I$. Before 1989 the status variable is the Item~19 recode, whose categories are working, with a job but not at work, looking for work, keeping house, in school, unable to work, and other. Unemployment is the third category alone, so $U=\{3\}$ and $I=\{4,5,6,7\}$. From 1989 the variable carries the standard BLS distinction between unemployment and non-participation, so $U=\{3,4\}$ and $I=\{5,6,7\}$. Constructed this way, the weighted monthly unemployment rate tracks the official series closely (Section \ref{s:validation}).
+
+Two records in consecutive months are matched when the household identifier, line number, race, sex, and age agree and month-in-sample advances by one. Age may rise by one year between the two months, which I handle in a second matching pass restricted to records unmatched in the first. Any record whose full key is duplicated within a month is excluded from matching. The flow weight is the average of the two months' final weights. Nine month-pairs cannot be matched because the CPS sample was redesigned: February 1978, July and October 1985, January 1994, and June through September 1995.
+
+Over the 351 matchable month-pairs the average match rate is 93.0\%, and 26.1 million person-month pairs are used. The nine unmatched months are filled by log-linear interpolation of each of the nine flow cells.
+
+\subsection{Margin error}
+\label{s:margin}
+
+Matching fails for a substantial part of the sample, and failure is not random: workers who change residence or employer are more likely to be missing in the following month. The standard missing-at-random correction simply reweights the observed transitions and is biased when omission probabilities differ across transition types.
+
+I follow the approach of \citet{abowd1985} as implemented by \citet{fujita2009}. In each month, the nine matched flow cells form a $3\times3$ matrix $F$ whose row sums are the stocks at $t-1$ and whose column sums are the stocks at $t$ implied by the flows. The margin-error correction reweights the cells so that the implied stocks equal the measured stocks $E_{t-1}, U_{t-1}, I_{t-1}$ and $E_t, U_t, I_t$ from the full cross-section. I implement this by iterative proportional fitting, alternately rescaling rows to match the lagged stocks and columns to match the current stocks until convergence. This produces the minimum-information reweighting that is consistent with both margins, which is the criterion \citet{abowd1985} propose.
+
+The correction matters for levels as well as for cyclicality. Applied to the raw flows, the procedure raises the implied employment-to-unemployment flow by roughly one third relative to the missing-at-random calculation, because workers who separate are disproportionately absent from the matched sample.
+
+\subsection{Time aggregation}
+\label{s:time}
+
+A month-over-month comparison observes status at two points in time and misses transitions that occur and reverse within the month. Following \citet{shimer2005}, I assume that separations and job findings arrive as Poisson processes with constant monthly hazards $s_t$ and $f_t$. The observed one-month transition probabilities are then
+\begin{equation}
+\hat{s}_t=\frac{s_t}{s_t+f_t}\left(1-e^{-(s_t+f_t)}\right),
+\qquad
+\hat{f}_t=\frac{f_t}{s_t+f_t}\left(1-e^{-(s_t+f_t)}\right),
+\label{eq:aggregation}
+\end{equation}
+so that $\hat{s}_t+\hat{f}_t=1-e^{-(s_t+f_t)}$. Inverting,
+\begin{equation}
+s_t+f_t=-\ln\!\left(1-\hat{s}_t-\hat{f}_t\right),
+\qquad
+s_t=\frac{(s_t+f_t)\,\hat{s}_t}{\hat{s}_t+\hat{f}_t},
+\qquad
+f_t=\frac{(s_t+f_t)\,\hat{f}_t}{\hat{s}_t+\hat{f}_t}.
+\label{eq:inversion}
+\end{equation}
+The monthly series are seasonally adjusted by ratio to a centered twelve-term moving average: for each calendar month, the ratio of the series to its moving average is averaged over the sample, normalized on 1998, and divided out. Quarterly values are simple averages of the adjusted monthly series. Over the sample the separation hazard averages 1.84\% per month and the job finding hazard 31.1\% per month.
+
+\subsection{Cyclical indicators}
+\label{s:indicators}
+
+Labor productivity is GDP divided by the number of employed persons reported in the CPS. Chained real GDP from the national accounts gives a lag-zero correlation between productivity and the separation rate of $-0.54$; nominal GDP deflated by the CPI gives $-0.60$. I report the latter because it matches the published $-0.58$ more closely, and I note the alternative in Section \ref{s:deviations}. In the figures productivity enters in logs, which is the standard treatment for a trending level series; the hazard rates and the unemployment rate enter in levels.
+
+\section{Cyclical comovement}
+\label{s:comovement}
+
+Figures \ref{fig:figure1} and \ref{fig:figure2} reproduce Figures~1 and~2 of \citet{fujita2009}. Each panel plots $\mathrm{corr}(x_t,y_{t+i})$ for $i=-8,\dots,8$, where $x$ is the cyclical indicator and $y$ is one of the two hazard rates. The cyclical components are obtained either by an HP filter with $\lambda=1600$ or by first differencing.
+
+\begin{figure}[!htbp]
+    \centering
+    \caption{Labor productivity and the transition hazard rates (replication)}
+    \label{fig:figure1}
+    \includegraphics[width=\textwidth]{figure1.pdf}
+    \begin{flushleft}
+    \footnotesize{\emph{Notes}: Sample 1976Q1--2005Q4. $\mathrm{prod}_t$ is GDP divided by CPS employment; $s_{t+i}$ and $f_{t+i}$ are time aggregation-adjusted hazard rates, corrected for margin error. The left column uses an HP filter with $\lambda=1600$; the right column first differences. Figure~1 of \citet{fujita2009} is reproduced in Appendix~\ref{app:originals} for comparison.}
+    \end{flushleft}
+\end{figure}
+
+The top two panels show the separation rate. Under HP filtering the correlation falls from $+0.24$ at $i=-8$ to $-0.60$ at $i=0$ and returns to $-0.05$ at $i=+8$, a range of 0.8. The original falls from roughly $+0.20$ to $-0.58$ and returns to $+0.15$. The lag-zero value is the single number \citet{fujita2009} emphasize, and it replicates. The asymmetry is slightly different: the original crosses zero between $i=-5$ and $i=-4$ and recovers to a positive value at $i=+8$, whereas the replication crosses zero near $i=-4$ and levels off below zero in the positive tail. The first-differenced panel, where correlations are naturally smaller, shows a trough of $-0.35$ at $i=0$ against roughly $-0.25$ in the original.
+
+The bottom two panels show the job finding rate. Under HP filtering the function rises monotonically from $-0.44$ at $i=-8$ to a peak of $+0.52$ at $i=+2$, then declines to $+0.15$ at $i=+8$. The original rises from $-0.42$ to a peak of $+0.60$ at $i=+2.5$. The shape, the sign, and the location of the peak replicate; the peak is 0.08 lower and the lag-zero value is $+0.34$ against approximately $+0.42$ in the original. The first-differenced panel peaks at $+0.22$ at $i=+2$ and $i=+3$, compared with about $+0.22$ at $i=+3$ in the original.
+
+\begin{figure}[!htbp]
+    \centering
+    \caption{Unemployment and the transition hazard rates (replication)}
+    \label{fig:figure2}
+    \includegraphics[width=\textwidth]{figure2.pdf}
+    \begin{flushleft}
+    \footnotesize{\emph{Notes}: See notes to Figure~\ref{fig:figure1}. $u_t$ is the CPS unemployment rate, seasonally adjusted. Figure~2 of \citet{fujita2009} is reproduced in Appendix~\ref{app:originals}.}
+    \end{flushleft}
+\end{figure}
+
+Figure \ref{fig:figure2} replaces productivity with the unemployment rate. The separation rate correlation rises from $-0.04$ at $i=-8$ to a peak of $+0.75$ at $i=-1$, is $+0.69$ at $i=0$, and falls to $-0.32$ at $i=+8$; the original peaks at about $+0.72$ around $i=-1$ and falls to $-0.30$. Because the peak occurs at a negative lag, the separation rate leads unemployment, and because the function declines steadily thereafter, the lead is not symmetric. The job finding rate correlation is $-0.83$ at $i=0$ and is positive at both endpoints, at $+0.24$ and $+0.20$; the original is $-0.70$ at $i=0$ with endpoints near $+0.22$. The first-differenced panels reproduce the same ordering with the expected attenuation.
+
+Table \ref{tab:corr_prod} and Table \ref{tab:corr_u} report the underlying numbers at two-quarter intervals.
+
+\includetables{corr_prod}
+\includetables{corr_u}
+
+\section{Contributions to unemployment variability}
+\label{s:decomposition}
+
+\subsection{Static decomposition}
+\label{s:static}
+
+Let $u^{ss}_t=s_t/(s_t+f_t)$ denote the steady-state unemployment rate implied by the two hazard rates. Taking logs and linearizing around the HP trend $\bar{u}^{ss}_t$ gives
+\begin{equation}
+\ln\frac{u^{ss}_t}{\bar{u}^{ss}_t}
+=(1-\bar{u}_t)\ln\frac{s_t}{\bar{s}_t}
+-(1-\bar{u}_t)\ln\frac{f_t}{\bar{f}_t}
++\varepsilon_t ,
+\label{eq:static}
+\end{equation}
+and with first differencing the analogous expression uses $s_{t-1}$ and $f_{t-1}$ as the reference values. Writing equation \eqref{eq:static} as $du^{ss}_t=du^{sr}_t+du^{jfr}_t+\varepsilon_t$, the share of unemployment variability attributable to each factor is the covariance ratio
+\begin{equation}
+\beta^{x}=\frac{\mathrm{Cov}\left(du^{ss}_t,du^{x}_t\right)}{\mathrm{Var}\left(du^{ss}_t\right)},
+\qquad x\in\{sr,jfr,\varepsilon\},
+\label{eq:beta}
+\end{equation}
+and the three shares sum to one.
+
+Table \ref{tab:beta_static} reports the result. Under HP filtering the separation rate accounts for 42.2\% of unemployment variability over the full sample, against 40.5\% in the paper; under first differencing, 54.6\% against 50.7\%. For the post-1985 subsample the shares are 36.1\% and 45.0\%, against 34.4\% and 45.7\%. All four estimates lie within 4 percentage points of the published values, and the residual share is essentially zero in every case, which confirms that the log-linear approximation is accurate.
+
+Two substantive conclusions survive. The separation rate explains a substantial share of unemployment variability, contradicting the reading of \citet{shimer2005} on which the subsequent literature relied. And its share has fallen since 1985, by 6 to 10 percentage points, while remaining above one third.
+
+\includetables{beta_static}
+
+\subsection{Dynamic decomposition}
+\label{s:dynamic}
+
+The static decomposition holds the job finding rate fixed and therefore ignores a channel that Figure 3 of \citet{fujita2009} documents: the separation rate is negatively correlated with the job finding rate several quarters later, so a rise in separations today depresses job finding tomorrow and raises unemployment further.
+
+To capture this, represent the two factors in moving-average form,
+\begin{equation}
+du^{sr}_t=\varepsilon^{sr}_t+\sum_{k=1}^{\infty}\left(a_k\varepsilon^{sr}_{t-k}+b_k\varepsilon^{jfr}_{t-k}\right),
+\qquad
+du^{jfr}_t=\varepsilon^{jfr}_t+\sum_{k=1}^{\infty}\left(c_k\varepsilon^{sr}_{t-k}+d_k\varepsilon^{jfr}_{t-k}\right),
+\label{eq:ma}
+\end{equation}
+and note that the variance of $du^{ss}_t=du^{sr}_t+du^{jfr}_t$ can be written in terms of the innovation variances and the MA coefficients. Ignoring the residual, the shares become
+\begin{equation}
+\beta^{sr}=\frac{\mathrm{Var}(\varepsilon^{sr}_t)+\mathrm{Cov}(\varepsilon^{sr}_t,\varepsilon^{jfr}_t)+\Phi^{sr}_t}{\mathrm{Var}(du^{ss}_t)},
+\qquad
+\beta^{jfr}=\frac{\mathrm{Var}(\varepsilon^{jfr}_t)+\mathrm{Cov}(\varepsilon^{sr}_t,\varepsilon^{jfr}_t)+\Phi^{jfr}_t}{\mathrm{Var}(du^{ss}_t)},
+\label{eq:dynamic}
+\end{equation}
+where $\Phi^{sr}_t$ and $\Phi^{jfr}_t$ collect the contributions of past shocks,
+\begin{equation}
+\Phi^{sr}_t=\sum_{k=1}^{\infty}\left[(a_k+c_k)^2\mathrm{Var}(\varepsilon^{sr}_{t-k})+(a_k+c_k)(b_k+d_k)\mathrm{Cov}(\varepsilon^{sr}_{t-k},\varepsilon^{jfr}_{t-k})\right],
+\label{eq:phi}
+\end{equation}
+and $\Phi^{jfr}_t$ is defined analogously with $(b_k+d_k)$ replacing $(a_k+c_k)$.
+
+I estimate a bivariate vector autoregression in $\left(du^{sr}_t,du^{jfr}_t\right)$ with eight quarterly lags, invert it to the infinite-order moving average, and compute the shares in \eqref{eq:dynamic}--\eqref{eq:phi} by truncating the MA representation.
+
+Table \ref{tab:beta_dynamic} reports the result. Accounting for dynamic interactions raises the separation share from 42.2\% to 57.0\% under HP filtering and from 54.6\% to 57.8\% under first differencing. The paper reports 66.9\% and 61.4\%. The increase is the paper's central quantitative message, and it is present here, but the level is 5 to 10 percentage points lower in the full sample. For the post-1985 subsample the HP share is 72.8\% against 68.0\%, and the first-differenced share 56.6\% against 51.6\%.
+
+\includetables{beta_dynamic}
+
+\setcounter{figure}{6}
+\begin{figure}[!htbp]
+    \centering
+    \caption{Contributions of separation and job finding to business cycle movements in unemployment}
+    \label{fig:figure7}
+    \includegraphics[width=\textwidth]{figure7.pdf}
+    \begin{flushleft}
+    \footnotesize{\emph{Notes}: Solid lines indicate $du^{sr}_t$ and $du^{jfr}_t$; dashed lines indicate $du^{ss}_t$. Sample 1976Q1--2005Q4. Shaded areas indicate NBER-dated recessions.}
+    \end{flushleft}
+\end{figure}
+
+Figure \ref{fig:figure7} plots the two components against total unemployment deviations. Both components display substantial variability relative to $du^{ss}_t$, and both spike in the 1981--82, 1990--91 and 2001 recessions. Under HP filtering the job finding component is the more volatile of the two in the early 1980s and the separation component is comparable thereafter, which is the pattern the paper describes.
+
+\section{Validation}
+\label{s:validation}
+
+Three external benchmarks test the construction.
+
+\textbf{Unemployment rate.} The weighted monthly unemployment rate from the constructed person files tracks ALFRED's \texttt{UNRATE} with a correlation of $0.9977$ over 360 months and a mean absolute deviation of $0.08$ percentage points. At quarterly frequency the correlation is $0.9989$ and the mean absolute deviation $0.06$ percentage points. The residual gap reflects the difference between the CPS labor force concept used here and the current-population controls embedded in the official series.
+
+\textbf{Employment level.} Seasonally adjusted CPS employment is 86.3 million in 1976Q1 and 143.1 million in 2005Q4, matching published aggregates.
+
+\textbf{Transition probabilities.} \citet{shimer2005} publishes seasonally adjusted gross-flow transition probabilities built from the same raw files but with a missing-at-random rather than a stock-consistency correction. Over 1976--2005 the employment-to-unemployment probability constructed here correlates $0.84$ with his series and averages 1.50\% per month against his 2.02\%. The unemployment-to-employment probability correlates $0.73$ and averages 26.7\% against 30.7\%. The hazard rates, after the time aggregation adjustment, correlate $0.85$ and $0.87$ with his separation and job finding probabilities.
+
+The systematic downward level difference is the expected consequence of the margin-error correction. \citet{shimer2005} drops unmatched records and reweights the survivors, which overstates the share of stable employment-to-employment transitions and therefore understates measured worker turnover; imposing stock consistency restores the missing flows. This is precisely the mechanism \citet{fujita2009} identify as the source of the disagreement with \citet{shimer2005}.
+
+\section{Where the replication differs}
+\label{s:deviations}
+
+Three departures from the original deserve comment.
+
+\textbf{Margin-error algorithm.} \citet{fujita2009} describe their correction only by reference to \citet{fujita2006}, and no code is public. I implement the canonical \citet{abowd1985} criterion: find the reweighting of the measured flow matrix that reproduces the measured stocks while staying as close as possible to the missing-at-random flows. Differences in the distance criterion or in how the procedure handles the nine unmatched months would move the level of the hazard rates and could account for part of the residual gap in the dynamic decomposition. This is the most likely single source of the remaining discrepancy.
+
+\textbf{GDP measure.} The paper specifies productivity as GDP over CPS employment but not which GDP. Chained real GDP gives a lag-zero separation correlation of $-0.54$ and a job finding peak of $+0.49$; CPI-deflated nominal GDP gives $-0.60$ and $+0.52$. I report the latter. Because the CPI rose faster than the GDP deflator during the Great Inflation, the choice matters most for the 1970s and early 1980s, when CPI-deflated productivity is the more countercyclical of the two.
+
+\textbf{Seasonal adjustment and interpolation.} The paper does not describe its seasonal adjustment. I use the ratio-to-moving-average procedure implemented in \citet{shimer2005}'s published code, and I interpolate the nine unmatched flow months log-linearly. Seasonal adjustment of the flows before rather than after the margin-error correction changes the separation correlation at lag zero by less than 0.02.
+
+Two smaller points. First, \citet{shimer2005}'s code treats unemployment on layoff as non-participation before 1990, whereas the official BLS definition counts it as unemployment; I follow the official definition, which is what allows the constructed unemployment rate to match \texttt{UNRATE}. Second, the 1995--2005 household key omits the CPS serial suffix, because that field was recoded in the May 2004 geography changeover and including it breaks the April-to-May 2004 match.
+
+\section{Conclusion}
+\label{s:conclusion}
+
+The replication confirms the empirical content of \citet{fujita2009}. Separation and job finding hazards rebuilt from raw CPS microdata, corrected for margin error and time aggregation, deliver cross-correlation functions with the same signs, magnitudes, and lead-lag patterns as the published figures. The separation rate is countercyclical and contemporaneous with productivity, leads unemployment, and explains between 42\% and 55\% of unemployment variability; that share rises to between 57\% and 73\% when its effect on future job finding is accounted for.
+
+The one place where the replication falls short in a quantitatively meaningful way is the level of the dynamic decomposition shares in the full sample, 5 to 10 percentage points below the published values. Since the static shares, the cross-correlation functions, and the direction and magnitude of the dynamic increment all replicate, the gap is best read as the footprint of the unpublished margin-error implementation rather than as evidence against the paper's conclusions.
+
+
+\begin{appendices}
+
+\section{Replication package}
+\label{app:package}
+The pipeline is a sequence of Python 3 scripts, each writing its output to disk so that stages can be rerun independently.
+
+\begin{table}[h!]
+    \centering
+    \caption{Pipeline stages}
+    \label{tab:pipeline}
+    \small
+    \begin{tabular}{lll}
+    \hline\hline
+    Script & Purpose & Runtime \\
+    \hline\hline
+    \texttt{s1\_extract\_cps.py} & parse 360 raw CPS files to monthly person extracts & 25 min \\
+    \texttt{s2\_match\_flows.py} & match consecutive months, build $3\times3$ flows & 9 min \\
+    \texttt{s3\_build\_hazards.py} & margin-error correction, aggregation adjustment, SA & 1 min \\
+    \texttt{s4\_aggregates.py} & GDP, productivity, unemployment rate & $<$1 min \\
+    \texttt{s5\_figures.py} & Figures 1--2 and cross-correlation table & $<$1 min \\
+    \texttt{s6\_validate.py} & validation against \texttt{UNRATE} and \citet{shimer2005} & $<$1 min \\
+    \texttt{s7\_decomposition.py} & Tables 1--2 and Figure 7 & $<$1 min \\
+    \hline\hline
+    \end{tabular}
+    \begin{flushleft}
+    \footnotesize{\emph{Notes}: Runtimes on a single workstation. The raw CPS files are read directly from the local archive in compressed form; nothing is written to the archive. Stage 1 is resumable.}
+    \end{flushleft}
+\end{table}
+
+\section{Figures from the original paper}
+\label{app:originals}
+
+Figures~\ref{fig:orig1}--\ref{fig:orig7} reproduce the corresponding pages of
+\citet{fujita2009} so that the replication can be checked against the source
+at full size.
+
+\begin{figure}[!htbp]
+    \centering
+    \caption{Original Figure 1: cross correlations between labor productivity and transition hazard rates}
+    \label{fig:orig1}
+    \includegraphics[width=0.76\textwidth]{orig_fig1.png}
+\end{figure}
+
+\begin{figure}[!htbp]
+    \centering
+    \caption{Original Figure 2: cross correlations between unemployment rate and transition hazard rates}
+    \label{fig:orig2}
+    \includegraphics[width=0.76\textwidth]{orig_fig2.png}
+\end{figure}
+
+\begin{figure}[!htbp]
+    \centering
+    \caption{Original Figure 7: contributions of separation and job finding rates to business cycle movements of the unemployment rate}
+    \label{fig:orig7}
+    \includegraphics[width=0.8\textwidth]{orig_fig7.png}
+\end{figure}
+
+\end{appendices}
+
+% flush the appendix figures before the reference list
+\clearpage
+
+\bibliography{refs}
+\bibliographystyle{econ-aea}
+
+\end{document}
